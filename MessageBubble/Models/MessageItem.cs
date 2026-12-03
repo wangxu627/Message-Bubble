@@ -1,22 +1,22 @@
 using System.Windows.Media;
+using MessageBubble.Protocol;
 
 namespace MessageBubble.Models;
 
-public sealed class MessageItem
+public sealed class MessageItem(BubbleMessage message)
 {
-    public required string Id { get; init; }
-    public required DateTime Timestamp { get; init; }
-    public required string Message { get; init; }
-    public required string Level { get; init; }
-    public required string SourceIp { get; init; }
-
+    public DateTime Timestamp => message.Timestamp.LocalDateTime;
+    public string Message => message.Text;
+    public string Level => message.Level;
+    public string SourceIp => message.SourceIp;
     public string TimeText => $"[{Timestamp:HH:mm:ss}]";
 
-    public System.Windows.Media.Brush LevelBrush => Level.ToLowerInvariant() switch
+    public System.Windows.Media.Brush TextBrush
     {
-        "warn" or "warning" => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFB, 0xBF, 0x24)),
-        "error" or "err" or "danger" => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF8, 0x71, 0x71)),
-        "success" or "ok" => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80)),
-        _ => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF4, 0xF6)),
-    };
+        get
+        {
+            var rgb = message.TextRgb;
+            return new SolidColorBrush(System.Windows.Media.Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+        }
+    }
 }

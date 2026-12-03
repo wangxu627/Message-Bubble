@@ -11,12 +11,13 @@ public partial class App : System.Windows.Application
     private ConfigService? _configService;
     private LogService? _logService;
     private MessageStore? _messageStore;
-    private ApiHostService? _apiHostService;
+    private MessageSubscription? _subscription;
     private TrayIconService? _trayIconService;
     private MainWindow? _mainWindow;
     private SettingsWindow? _settingsWindow;
+    private bool _exiting;
 
-    protected override async void OnStartup(StartupEventArgs e)
+    protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -34,15 +35,15 @@ public partial class App : System.Windows.Application
 
         _configService = new ConfigService();
         _logService = new LogService();
-        _messageStore = new MessageStore(Dispatcher, _logService, _configService);
-        _apiHostService = new ApiHostService(_messageStore, _logService);
+        _messageStore = new MessageStore(_logService, _configService);
+        _subscription = new MessageSubscription(Dispatcher, _messageStore, _logService);
 
         _mainWindow = new MainWindow(_configService, _messageStore);
         MainWindow = _mainWindow;
         _mainWindow.Show();
 
         var cfg = _configService.Current;
-        _trayIconService = new TrayIconService($"MessageBubble ({cfg.BindHost}:{cfg.ApiPort})")
+        _trayIconService = new TrayIconService("MessageBubble 客户端")
         {
             IsWindowVisibleProvider = () => _mainWindow.IsVisible
         };
@@ -53,23 +54,8 @@ public partial class App : System.Windows.Application
         _trayIconService.OpenLogsRequested += () => _logService.OpenCurrentLog();
         _trayIconService.ExitRequested += async () => await ExitApplicationAsync();
 
-        _configService.ConfigChanged += updated =>
-        {
-            _trayIconService?.UpdateTooltip($"MessageBubble ({updated.BindHost}:{updated.ApiPort})");
-        };
-
-        try
-        {
-            await _apiHostService.StartAsync(cfg.BindHost, cfg.ApiPort);
-        }
-        catch (Exception ex)
-        {
-            _logService.WriteSystem($"Failed to start API server on {cfg.BindHost}:{cfg.ApiPort} - {ex.Message}");
-            _trayIconService.ShowNotification(
-                "MessageBubble 端口冲突",
-                $"无法监听 {cfg.BindHost}:{cfg.ApiPort}，请在托盘【设置】中更换端口。",
-                System.Windows.Forms.ToolTipIcon.Warning);
-        }
+        _configService.ConfigChanged += updated => _subscription?.Connect(updated.ServerUrl!);
+        _subscription.Connect(cfg.ServerUrl!);
     }
 
     private void ToggleMainWindow()
@@ -92,7 +78,7 @@ public partial class App : System.Windows.Application
 
     private void OpenSettingsWindow()
     {
-        if (_configService is null || _mainWindow is null || _apiHostService is null)
+        if (_configService is null || _mainWindow is null)
         {
             return;
         }
@@ -103,7 +89,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_configService, _mainWindow, _apiHostService);
+        _settingsWindow = new SettingsWindow(_configService, _mainWindow);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
@@ -111,6 +97,19 @@ public partial class App : System.Windows.Application
 
     private async Task ExitApplicationAsync()
     {
+        if (_exiting)
+        {
+            return;
+        }
+        _exiting = true;
+
+        // 先停订阅，再关闭窗口，避免退出时仍有事件排入 UI。
+        var subscription = _subscription;
+        _subscription = null;
+        if (subscription is not null)
+        {
+            await subscription.DisposeAsync();
+        }
         _settingsWindow?.Close();
 
         if (_mainWindow is not null)
@@ -121,12 +120,6 @@ public partial class App : System.Windows.Application
 
         _trayIconService?.Dispose();
         _trayIconService = null;
-
-        if (_apiHostService is not null)
-        {
-            await _apiHostService.DisposeAsync();
-            _apiHostService = null;
-        }
 
         _logService?.WriteSystem("Application exited cleanly.");
 

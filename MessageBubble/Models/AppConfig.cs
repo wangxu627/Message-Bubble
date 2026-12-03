@@ -7,8 +7,8 @@ public sealed class AppConfig
     public double Opacity { get; set; } = 0.75;
     public double? Left { get; set; }
     public double? Top { get; set; }
-    public string BindHost { get; set; } = "127.0.0.1";
-    public int ApiPort { get; set; } = 18520;
+    public string? ServerUrl { get; set; }
+    public string[] ExcludedTypes { get; set; } = [];
     public int MaxMessages { get; set; } = 10;
 
     public AppConfig Clone() => new()
@@ -18,8 +18,8 @@ public sealed class AppConfig
         Opacity = Opacity,
         Left = Left,
         Top = Top,
-        BindHost = BindHost,
-        ApiPort = ApiPort,
+        ServerUrl = ServerUrl,
+        ExcludedTypes = [.. ExcludedTypes],
         MaxMessages = MaxMessages
     };
 }
