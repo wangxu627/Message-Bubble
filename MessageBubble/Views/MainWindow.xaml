@@ -67,7 +67,7 @@
 
                                 <controls:MarqueeTextBlock Grid.Column="1"
                                                            Text="{Binding Message}"
-                                                           TextBrush="{Binding LevelBrush}" />
+                                                           TextBrush="{Binding TextBrush}" />
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

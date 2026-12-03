@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using MessageBubble.Models;
+using MessageBubble.Protocol;
 
 namespace MessageBubble.Services;
 
@@ -42,6 +43,14 @@ public sealed class ConfigService
             {
                 var json = File.ReadAllText(_configPath, Encoding.UTF8);
                 var loaded = JsonSerializer.Deserialize<AppConfig>(json, JsonOptions);
+                if (loaded is { ServerUrl: null })
+                {
+                    var legacy = JsonSerializer.Deserialize<LegacyConfig>(json, JsonOptions);
+                    if (legacy?.ApiPort is >= 1024 and <= 65535)
+                    {
+                        loaded.ServerUrl = $"http://127.0.0.1:{legacy.ApiPort}";
+                    }
+                }
                 Current = Normalize(loaded ?? new AppConfig());
             }
             catch
@@ -74,11 +83,15 @@ public sealed class ConfigService
         cfg.WindowWidth = Math.Clamp(cfg.WindowWidth, 180, 1600);
         cfg.WindowHeight = Math.Clamp(cfg.WindowHeight, 80, 1200);
         cfg.Opacity = Math.Clamp(cfg.Opacity, 0.10, 1.0);
-        cfg.ApiPort = cfg.ApiPort is >= 1024 and <= 65535 ? cfg.ApiPort : 18520;
         cfg.MaxMessages = cfg.MaxMessages > 0 ? cfg.MaxMessages : 10;
-        cfg.BindHost = string.IsNullOrWhiteSpace(cfg.BindHost) ? "127.0.0.1" : cfg.BindHost.Trim();
+        cfg.ServerUrl = EventStream.TryGetServerUri(cfg.ServerUrl, out var uri)
+            ? uri.GetLeftPart(UriPartial.Authority) : EventStream.DefaultServerUrl;
+        cfg.ExcludedTypes = (cfg.ExcludedTypes ?? []).Where(type => !string.IsNullOrWhiteSpace(type))
+            .Select(type => type.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         return cfg;
     }
+
+    private sealed record LegacyConfig(int ApiPort);
 
     private void SaveInternal(AppConfig cfg)
     {

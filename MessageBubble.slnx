@@ -1,3 +1,6 @@
 <Solution>
   <Project Path="MessageBubble/MessageBubble.csproj" />
+  <Project Path="MessageBubble.Protocol/MessageBubble.Protocol.csproj" />
+  <Project Path="MessageBubble.Server/MessageBubble.Server.csproj" />
+  <Project Path="MessageBubble.Tests/MessageBubble.Tests.csproj" />
 </Solution>

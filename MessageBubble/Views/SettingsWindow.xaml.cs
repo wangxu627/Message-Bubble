@@ -1,5 +1,6 @@
 using System.Windows;
 using MessageBubble.Services;
+using MessageBubble.Protocol;
 
 namespace MessageBubble.Views;
 
@@ -7,17 +8,15 @@ public partial class SettingsWindow : Window
 {
     private readonly ConfigService _configService;
     private readonly MainWindow _mainWindow;
-    private readonly ApiHostService _apiHostService;
     private readonly double _initialOpacity;
     private bool _saved;
 
-    public SettingsWindow(ConfigService configService, MainWindow mainWindow, ApiHostService apiHostService)
+    public SettingsWindow(ConfigService configService, MainWindow mainWindow)
     {
         InitializeComponent();
 
         _configService = configService;
         _mainWindow = mainWindow;
-        _apiHostService = apiHostService;
 
         var cfg = _configService.Current;
         _initialOpacity = cfg.Opacity;
@@ -26,16 +25,8 @@ public partial class SettingsWindow : Window
         HeightTextBox.Text = ((int)Math.Round(_mainWindow.ActualHeight > 0 ? _mainWindow.ActualHeight : cfg.WindowHeight)).ToString();
         OpacitySlider.Value = Math.Round(cfg.Opacity * 100);
         OpacityValueText.Text = $"{(int)Math.Round(OpacitySlider.Value)}%";
-        PortTextBox.Text = cfg.ApiPort.ToString();
-        ApiEndpointHint.Text = $"POST http://{cfg.BindHost}:{cfg.ApiPort}/api/messages";
-
-        PortTextBox.TextChanged += (_, _) =>
-        {
-            if (int.TryParse(PortTextBox.Text.Trim(), out var p) && p is >= 1024 and <= 65535)
-            {
-                ApiEndpointHint.Text = $"POST http://{_configService.Current.BindHost}:{p}/api/messages";
-            }
-        };
+        ServerUrlTextBox.Text = cfg.ServerUrl;
+        ExcludedTypesTextBox.Text = string.Join(", ", cfg.ExcludedTypes);
 
         Closed += SettingsWindow_Closed;
     }
@@ -68,7 +59,7 @@ public partial class SettingsWindow : Window
         }, raiseEvent: false);
     }
 
-    private async void Save_Click(object sender, RoutedEventArgs e)
+    private void Save_Click(object sender, RoutedEventArgs e)
     {
         if (!double.TryParse(WidthTextBox.Text.Trim(), out var width) || width is < 180 or > 1600)
         {
@@ -82,49 +73,22 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        if (!int.TryParse(PortTextBox.Text.Trim(), out var port) || port is < 1024 or <= 0 or > 65535)
+        if (!EventStream.TryGetServerUri(ServerUrlTextBox.Text, out var server))
         {
-            System.Windows.MessageBox.Show(this, "请输入有效的端口号（1024 ~ 65535）。", "参数校验", MessageBoxButton.OK, MessageBoxImage.Warning);
+            System.Windows.MessageBox.Show(this, "请输入 HTTP 或 HTTPS 服务端地址，例如 http://127.0.0.1:18520。",
+                "参数校验", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
-        var oldPort = _configService.Current.ApiPort;
         var opacity = Math.Clamp(Math.Round(OpacitySlider.Value) / 100.0, 0.10, 1.0);
-
-        if (port != oldPort)
-        {
-            try
-            {
-                await _apiHostService.StartAsync(_configService.Current.BindHost, port);
-            }
-            catch (Exception ex)
-            {
-                // Rollback to old port if new port is occupied
-                try
-                {
-                    await _apiHostService.StartAsync(_configService.Current.BindHost, oldPort);
-                }
-                catch
-                {
-                    // Ignore
-                }
-
-                System.Windows.MessageBox.Show(
-                    this,
-                    $"无法绑定端口 {port}：{ex.Message}\n已恢复原端口 {oldPort}。",
-                    "端口启动失败",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-                return;
-            }
-        }
-
+        var excludedTypes = ExcludedTypesTextBox.Text.Split([',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         _configService.Update(cfg =>
         {
             cfg.WindowWidth = Math.Round(width);
             cfg.WindowHeight = Math.Round(height);
             cfg.Opacity = opacity;
-            cfg.ApiPort = port;
+            cfg.ServerUrl = server.GetLeftPart(UriPartial.Authority);
+            cfg.ExcludedTypes = excludedTypes;
         });
 
         _saved = true;

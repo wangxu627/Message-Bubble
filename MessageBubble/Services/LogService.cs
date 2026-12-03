@@ -28,23 +28,30 @@ public sealed class LogService
     public void WriteMessage(MessageItem item)
     {
         var line = $"{item.Timestamp:yyyy-MM-dd HH:mm:ss.fff} | [{item.Level.ToUpperInvariant()}] | [{item.SourceIp}] | {item.Message}{Environment.NewLine}";
-        lock (_lock)
-        {
-            Directory.CreateDirectory(_logDir);
-            var filePath = GetCurrentLogFilePath(item.Timestamp);
-            File.AppendAllText(filePath, line, new UTF8Encoding(false));
-        }
+        AppendLine(item.Timestamp, line);
     }
 
     public void WriteSystem(string text)
     {
         var now = DateTime.Now;
         var line = $"{now:yyyy-MM-dd HH:mm:ss.fff} | [SYSTEM] | [local] | {text}{Environment.NewLine}";
+        AppendLine(now, line);
+    }
+
+    private void AppendLine(DateTime timestamp, string line)
+    {
         lock (_lock)
         {
-            Directory.CreateDirectory(_logDir);
-            var filePath = GetCurrentLogFilePath(now);
-            File.AppendAllText(filePath, line, new UTF8Encoding(false));
+            try
+            {
+                Directory.CreateDirectory(_logDir);
+                File.AppendAllText(GetCurrentLogFilePath(timestamp), line, new UTF8Encoding(false));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // 日志无法写入时仍继续接收和显示消息。
+                Debug.WriteLine(ex.Message);
+            }
         }
     }
 

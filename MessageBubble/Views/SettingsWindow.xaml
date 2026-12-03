@@ -12,7 +12,7 @@
 
     <Border Padding="20">
         <StackPanel>
-            <TextBlock Text="窗口与服务设置"
+            <TextBlock Text="窗口与连接设置"
                        FontSize="15"
                        FontWeight="SemiBold"
                        Foreground="#111827"
@@ -72,24 +72,25 @@
                            Foreground="#374151" />
             </Grid>
 
-            <!-- API Port -->
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="服务端地址：" VerticalAlignment="Center" Foreground="#374151" />
+                <TextBox x:Name="ServerUrlTextBox" Grid.Column="1" Padding="6,4" VerticalContentAlignment="Center" />
+            </Grid>
+
             <Grid Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="110" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="本机 API 端口：" VerticalAlignment="Center" Foreground="#374151" />
-                <TextBox x:Name="PortTextBox"
-                         Grid.Column="1"
-                         Padding="6,4"
-                         VerticalContentAlignment="Center" />
+                <TextBlock Text="排除消息类型：" VerticalAlignment="Center" Foreground="#374151" />
+                <TextBox x:Name="ExcludedTypesTextBox" Grid.Column="1" Padding="6,4" VerticalContentAlignment="Center" />
             </Grid>
-
-            <TextBlock x:Name="ApiEndpointHint"
-                       Text="POST http://127.0.0.1:18520/api/messages"
-                       FontSize="11.5"
-                       Foreground="#6B7280"
-                       Margin="110,0,0,16" />
+            <TextBlock Text="多个 type 用逗号分隔，留空显示所有消息。"
+                       TextWrapping="Wrap" FontSize="11.5" Foreground="#6B7280" Margin="110,0,0,16" />
 
             <!-- Buttons -->
             <DockPanel LastChildFill="False" Margin="0,4,0,0">
