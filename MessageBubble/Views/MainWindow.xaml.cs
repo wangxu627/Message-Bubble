@@ -855,13 +855,24 @@ public partial class MainWindow : Window
     private void AutoHideTimer_Tick(object? sender, EventArgs e)
     {
         _autoHideTimer.Stop();
-        if (_dockEdge != DockEdge.None
-            && _configService.Current.AutoHideWhenDocked
-            && !_isDragging
-            && !_isContextMenuOpen
-            && !ScreenHelper.IsCursorInsideWindow(this))
+        if (_dockEdge == DockEdge.None
+            || !_configService.Current.AutoHideWhenDocked
+            || _isCollapsed
+            || _isDragging
+            || _isContextMenuOpen)
+        {
+            return;
+        }
+
+        if (!ScreenHelper.IsCursorInsideWindow(this))
         {
             CollapseToDock(animate: true);
+        }
+        else if (!RootBorder.IsMouseOver)
+        {
+            // Mouse already left RootBorder but is still on the window edge/resize area;
+            // re-check shortly so it still collapses once the cursor leaves the window.
+            ScheduleAutoHide(TimeSpan.FromMilliseconds(200));
         }
     }
 
@@ -897,8 +908,7 @@ public partial class MainWindow : Window
         if (_dockEdge != DockEdge.None
             && _configService.Current.AutoHideWhenDocked
             && !_isDragging
-            && !_isContextMenuOpen
-            && !ScreenHelper.IsCursorInsideWindow(this))
+            && !_isContextMenuOpen)
         {
             ScheduleAutoHide(TimeSpan.FromMilliseconds(_configService.Current.AutoHideDelayMs));
         }
