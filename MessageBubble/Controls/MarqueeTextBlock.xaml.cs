@@ -24,6 +24,12 @@ public partial class MarqueeTextBlock : System.Windows.Controls.UserControl
         typeof(MarqueeTextBlock),
         new PropertyMetadata(System.Windows.Media.Brushes.White, OnBrushChanged));
 
+    public static readonly DependencyProperty TextFontWeightProperty = DependencyProperty.Register(
+        nameof(TextFontWeight),
+        typeof(FontWeight),
+        typeof(MarqueeTextBlock),
+        new PropertyMetadata(FontWeights.Normal, OnFontWeightChanged));
+
     public string Text
     {
         get => (string)GetValue(TextProperty);
@@ -34,6 +40,12 @@ public partial class MarqueeTextBlock : System.Windows.Controls.UserControl
     {
         get => (System.Windows.Media.Brush)GetValue(TextBrushProperty);
         set => SetValue(TextBrushProperty, value);
+    }
+
+    public FontWeight TextFontWeight
+    {
+        get => (FontWeight)GetValue(TextFontWeightProperty);
+        set => SetValue(TextFontWeightProperty, value);
     }
 
     public MarqueeTextBlock()
@@ -62,6 +74,16 @@ public partial class MarqueeTextBlock : System.Windows.Controls.UserControl
         {
             control.PrimaryText.Foreground = brush;
             control.SecondaryText.Foreground = brush;
+        }
+    }
+
+    private static void OnFontWeightChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is MarqueeTextBlock control && e.NewValue is FontWeight weight)
+        {
+            control.PrimaryText.FontWeight = weight;
+            control.SecondaryText.FontWeight = weight;
+            control.Dispatcher.InvokeAsync(control.RefreshMarquee, System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
 

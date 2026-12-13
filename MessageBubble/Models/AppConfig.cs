@@ -10,6 +10,14 @@ public sealed class AppConfig
     public string BindHost { get; set; } = "127.0.0.1";
     public int ApiPort { get; set; } = 18520;
     public int MaxMessages { get; set; } = 10;
+    public DockEdge DockEdge { get; set; } = DockEdge.None;
+    public bool SnapToEdges { get; set; } = true;
+    public bool AutoHideWhenDocked { get; set; } = true;
+    public int SnapThreshold { get; set; } = 24;
+    public int AutoHideDelayMs { get; set; } = 600;
+    public int NewMessagePeekMs { get; set; } = 4000;
+    public int PeekStripThickness { get; set; } = 8;
+    public string ApiKey { get; set; } = string.Empty;
 
     public AppConfig Clone() => new()
     {
@@ -20,6 +28,14 @@ public sealed class AppConfig
         Top = Top,
         BindHost = BindHost,
         ApiPort = ApiPort,
-        MaxMessages = MaxMessages
+        MaxMessages = MaxMessages,
+        DockEdge = DockEdge,
+        SnapToEdges = SnapToEdges,
+        AutoHideWhenDocked = AutoHideWhenDocked,
+        SnapThreshold = SnapThreshold,
+        AutoHideDelayMs = AutoHideDelayMs,
+        NewMessagePeekMs = NewMessagePeekMs,
+        PeekStripThickness = PeekStripThickness,
+        ApiKey = ApiKey
     };
 }

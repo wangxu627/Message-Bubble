@@ -1,0 +1,248 @@
+openapi: 3.0.3
+info:
+  title: MessageBubble Local Push API
+  version: 1.1.0
+  description: >
+    Standard RESTful API for pushing categorized notifications, managing display state,
+    and controlling desktop edge-docking on MessageBubble.
+    All routes also accept the /api/v1/* alias.
+servers:
+  - url: http://127.0.0.1:18520
+    description: Default local loopback endpoint
+paths:
+  /api/health:
+    get:
+      summary: Health & status check
+      responses:
+        "200":
+          description: Service is healthy
+  /api/info:
+    get:
+      summary: Server capabilities, supported levels, and limits
+      security:
+        - BearerAuth: []
+        - ApiKeyHeader: []
+      responses:
+        "200":
+          description: Capability metadata
+        "401":
+          description: Unauthorized when API Key is enabled
+  /api/openapi.json:
+    get:
+      summary: OpenAPI 3.0.3 JSON specification
+      responses:
+        "200":
+          description: OpenAPI document
+  /api/messages:
+    get:
+      summary: List currently displayed messages
+      security:
+        - BearerAuth: []
+        - ApiKeyHeader: []
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [debug, info, success, warn, error, critical]
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: source
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        "200":
+          description: Filtered displayed message list
+        "401":
+          description: Unauthorized
+    post:
+      summary: Push a single message (JSON, text/plain, or query params)
+      security:
+        - BearerAuth: []
+        - ApiKeyHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessagePushRequest"
+          text/plain:
+            schema:
+              type: string
+      responses:
+        "200":
+          description: Message accepted
+        "400":
+          description: Validation error
+        "401":
+          description: Unauthorized
+    delete:
+      summary: Clear all or filtered displayed messages
+      security:
+        - BearerAuth: []
+        - ApiKeyHeader: []
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: source
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Messages cleared
+        "401":
+          description: Unauthorized
+  /api/messages/batch:
+    post:
+      summary: Push a batch of up to 50 messages
+      security:
+        - BearerAuth: []
+        - ApiKeyHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageBatchRequest"
+      responses:
+        "200":
+          description: Batch processed
+        "400":
+          description: Invalid batch payload or size
+        "401":
+          description: Unauthorized
+  /api/messages/{id}:
+    delete:
+      summary: Remove a displayed message by id or dedupeKey
+      security:
+        - BearerAuth: []
+        - ApiKeyHeader: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Message removed
+        "404":
+          description: Message not found
+        "401":
+          description: Unauthorized
+  /api/window/dock:
+    get:
+      summary: Query current window dock and visibility state
+      security:
+        - BearerAuth: []
+        - ApiKeyHeader: []
+      responses:
+        "200":
+          description: Current dock status
+        "401":
+          description: Unauthorized
+    post:
+      summary: Control window edge docking, auto-hide, expansion, and visibility
+      security:
+        - BearerAuth: []
+        - ApiKeyHeader: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WindowDockRequest"
+      responses:
+        "200":
+          description: Updated dock status
+        "400":
+          description: Invalid dock edge
+        "401":
+          description: Unauthorized
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+    ApiKeyHeader:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    MessagePushRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          maxLength: 4000
+          description: Notification content (aliases: text, content)
+        level:
+          type: string
+          enum: [debug, info, success, warn, error, critical]
+          default: info
+          description: Severity level (aliases: type, severity)
+        title:
+          type: string
+          maxLength: 120
+        category:
+          type: string
+          maxLength: 32
+          example: build
+        source:
+          type: string
+          maxLength: 48
+          example: jenkins-ci
+          description: Origin service/app (alias: app)
+        tags:
+          type: array
+          maxItems: 8
+          items:
+            type: string
+            maxLength: 24
+        ttlSeconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          description: Auto-remove from display after N seconds (alias: ttl)
+        dedupeKey:
+          type: string
+          maxLength: 64
+          description: In-place replacement key for progress/status updates
+    MessageBatchRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/MessagePushRequest"
+    WindowDockRequest:
+      type: object
+      properties:
+        edge:
+          type: string
+          enum: [none, left, right, top, bottom]
+        autoHide:
+          type: boolean
+        expanded:
+          type: boolean
+        visible:
+          type: boolean

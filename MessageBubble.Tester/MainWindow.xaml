@@ -1,0 +1,414 @@
+<Window x:Class="MessageBubble.Tester.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MessageBubble API 测试与调试工具"
+        Width="940"
+        Height="720"
+        MinWidth="780"
+        MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Background="#F1F5F9"
+        FontFamily="Microsoft YaHei UI, Segoe UI">
+
+    <Window.Resources>
+        <Style x:Key="CardBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#E2E8F0" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#2563EB" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="14,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1D4ED8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#93C5FD" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="Foreground" Value="#334155" />
+            <Setter Property="BorderBrush" Value="#CBD5E1" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F8FAFC" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="220" />
+        </Grid.RowDefinitions>
+
+        <!-- Row 0: Top Connection Bar -->
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="12,10" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="服务地址：" VerticalAlignment="Center" Foreground="#334155" FontWeight="SemiBold" Margin="0,0,6,0" />
+                <TextBox x:Name="ServerUrlTextBox" Grid.Column="1" Text="http://127.0.0.1:18520" Padding="6,4" VerticalContentAlignment="Center" Margin="0,0,12,0" />
+
+                <TextBlock Grid.Column="2" Text="API Key：" VerticalAlignment="Center" Foreground="#334155" Margin="0,0,6,0" />
+                <TextBox x:Name="ApiKeyTextBox" Grid.Column="3" Padding="6,4" VerticalContentAlignment="Center" Margin="0,0,12,0" ToolTip="若服务端未配置 apiKey 可留空" />
+
+                <StackPanel Grid.Column="4" Orientation="Horizontal">
+                    <Button x:Name="CheckHealthButton" Content="检测连接" Style="{StaticResource PrimaryButtonStyle}" Click="CheckHealth_Click" Margin="0,0,8,0" />
+                    <Button Content="能力 / Info" Style="{StaticResource SecondaryButtonStyle}" Click="GetInfo_Click" Margin="0,0,8,0" />
+                    <Button Content="OpenAPI" Style="{StaticResource SecondaryButtonStyle}" Click="GetOpenApi_Click" Margin="0,0,8,0" />
+                    <Button Content="清空屏幕" Style="{StaticResource SecondaryButtonStyle}" Foreground="#DC2626" Click="ClearScreen_Click" />
+                </StackPanel>
+
+                <Border x:Name="StatusBadgeBorder"
+                        Grid.Column="6"
+                        Background="#E2E8F0"
+                        CornerRadius="12"
+                        Padding="10,4"
+                        VerticalAlignment="Center">
+                    <TextBlock x:Name="ConnectionStatusText" Text="未检测" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Row 1: Functional Tabs -->
+        <TabControl Grid.Row="1" Margin="0,0,0,10" Background="#FFFFFF" BorderBrush="#E2E8F0">
+            <!-- Tab 1: Custom Message Builder -->
+            <TabItem Header=" 自定义消息发送 ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <!-- Level Selector -->
+                        <TextBlock Text="消息级别 (Level)" FontWeight="SemiBold" Foreground="#1E293B" Margin="0,0,0,6" />
+                        <WrapPanel Margin="0,0,0,12">
+                            <RadioButton x:Name="LevelDebugRadio" GroupName="MsgLevel" Content="debug (调试)" Tag="debug" Margin="0,0,14,4" Foreground="#64748B" FontWeight="SemiBold" />
+                            <RadioButton x:Name="LevelInfoRadio" GroupName="MsgLevel" Content="info (普通)" Tag="info" IsChecked="True" Margin="0,0,14,4" Foreground="#2563EB" FontWeight="SemiBold" />
+                            <RadioButton x:Name="LevelSuccessRadio" GroupName="MsgLevel" Content="success (成功)" Tag="success" Margin="0,0,14,4" Foreground="#16A34A" FontWeight="SemiBold" />
+                            <RadioButton x:Name="LevelWarnRadio" GroupName="MsgLevel" Content="warn (警告)" Tag="warn" Margin="0,0,14,4" Foreground="#D97706" FontWeight="SemiBold" />
+                            <RadioButton x:Name="LevelErrorRadio" GroupName="MsgLevel" Content="error (错误)" Tag="error" Margin="0,0,14,4" Foreground="#DC2626" FontWeight="SemiBold" />
+                            <RadioButton x:Name="LevelCriticalRadio" GroupName="MsgLevel" Content="critical (紧急)" Tag="critical" Margin="0,0,14,4" Foreground="#BE123C" FontWeight="Bold" />
+                        </WrapPanel>
+
+                        <!-- Metadata Grid -->
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="分类 (Category)" Foreground="#475569" FontSize="12" Margin="0,0,0,4" />
+                                <ComboBox x:Name="CategoryComboBox" IsEditable="True" Padding="6,4">
+                                    <ComboBoxItem Content="" />
+                                    <ComboBoxItem Content="general" IsSelected="True" />
+                                    <ComboBoxItem Content="build" />
+                                    <ComboBoxItem Content="monitor" />
+                                    <ComboBoxItem Content="network" />
+                                    <ComboBoxItem Content="security" />
+                                    <ComboBoxItem Content="deploy" />
+                                    <ComboBoxItem Content="chat" />
+                                    <ComboBoxItem Content="task" />
+                                </ComboBox>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="来源应用 (Source)" Foreground="#475569" FontSize="12" Margin="0,0,0,4" />
+                                <TextBox x:Name="SourceTextBox" Text="tester-studio" Padding="6,4" VerticalContentAlignment="Center" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="标题 (Title，可选)" Foreground="#475569" FontSize="12" Margin="0,0,0,4" />
+                                <TextBox x:Name="TitleTextBox" Padding="6,4" VerticalContentAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="标签 (Tags，逗号分隔)" Foreground="#475569" FontSize="12" Margin="0,0,0,4" />
+                                <TextBox x:Name="TagsTextBox" Text="demo, local" Padding="6,4" VerticalContentAlignment="Center" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="TTL 自动过期 (秒，0=常驻)" Foreground="#475569" FontSize="12" Margin="0,0,0,4" />
+                                <TextBox x:Name="TtlTextBox" Text="0" Padding="6,4" VerticalContentAlignment="Center" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="去重键 (DedupeKey，可选)" Foreground="#475569" FontSize="12" Margin="0,0,0,4" />
+                                <TextBox x:Name="DedupeKeyTextBox" Padding="6,4" VerticalContentAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Message Content & Format -->
+                        <DockPanel LastChildFill="False" Margin="0,2,0,4">
+                            <TextBlock DockPanel.Dock="Left" Text="消息正文 (Message)" FontWeight="SemiBold" Foreground="#1E293B" VerticalAlignment="Center" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <TextBlock Text="编码格式：" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <RadioButton x:Name="FormatJsonRadio" GroupName="PayloadFormat" Content="JSON 标准" IsChecked="True" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <RadioButton x:Name="FormatPlainRadio" GroupName="PayloadFormat" Content="纯文本 text/plain" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <RadioButton x:Name="FormatQueryRadio" GroupName="PayloadFormat" Content="Query 参数" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <TextBox x:Name="MessageBodyTextBox"
+                                 Text="构建任务 #2048 已完成，全部 42 项集成测试通过，耗时 8.6 秒。"
+                                 Height="66"
+                                 TextWrapping="Wrap"
+                                 AcceptsReturn="True"
+                                 Padding="8,6"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Margin="0,0,0,12" />
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="发送消息 (POST /api/messages)" Style="{StaticResource PrimaryButtonStyle}" Click="SendCustomMessage_Click" Margin="0,0,10,0" />
+                            <Button Content="填充随机示例" Style="{StaticResource SecondaryButtonStyle}" Click="FillSampleMessage_Click" Margin="0,0,10,0" />
+                            <Button Content="清空输入" Style="{StaticResource SecondaryButtonStyle}" Click="ClearCustomInputs_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 2: Preset Scenarios -->
+            <TabItem Header=" 多场景预设包 ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,10">
+                            <StackPanel>
+                                <TextBlock Text="1. 六级全彩徽章展示 (Batch)" FontWeight="SemiBold" Foreground="#0F172A" />
+                                <TextBlock Text="一次性通过 /api/messages/batch 推送 debug/info/success/warn/error/critical 六种消息。" TextWrapping="Wrap" Foreground="#64748B" FontSize="12" Margin="0,4,0,8" />
+                                <Button Content="执行六级全彩推送" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" Click="ScenarioAllLevels_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="8,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="2. 超长文本跑马灯滚动测试" FontWeight="SemiBold" Foreground="#0F172A" />
+                                <TextBlock Text="发送 150+ 字符中英混排消息，验证单行截断与无缝跑马灯滚动及悬停暂停。" TextWrapping="Wrap" Foreground="#64748B" FontSize="12" Margin="0,4,0,8" />
+                                <Button Content="发送超长跑马灯消息" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Click="ScenarioLongMarquee_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,10">
+                            <StackPanel>
+                                <TextBlock Text="3. 临时消息自动过期 (TTL = 5s)" FontWeight="SemiBold" Foreground="#0F172A" />
+                                <TextBlock Text="发送带有 ttlSeconds=5 的临时通知，5 秒后自动从屏幕移除，日志文件仍保留。" TextWrapping="Wrap" Foreground="#64748B" FontSize="12" Margin="0,4,0,8" />
+                                <Button Content="发送 5 秒过期消息" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Click="ScenarioTtl_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="8,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="4. 同 Key 原地进度刷新 (DedupeKey)" FontWeight="SemiBold" Foreground="#0F172A" />
+                                <TextBlock Text="连续 5 次推送相同 dedupeKey='sync-job-42'，演示同一行原地更新 20% → 100%。" TextWrapping="Wrap" Foreground="#64748B" FontSize="12" Margin="0,4,0,8" />
+                                <Button Content="演示原地进度更新" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Click="ScenarioDedupeProgress_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,10">
+                            <StackPanel>
+                                <TextBlock Text="5. 运维监控告警组合包" FontWeight="SemiBold" Foreground="#0F172A" />
+                                <TextBlock Text="模拟 CPU 飙升、磁盘预警、连接池耗尽、健康恢复等生产监控流。" TextWrapping="Wrap" Foreground="#64748B" FontSize="12" Margin="0,4,0,8" />
+                                <Button Content="发送运维告警包" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Click="ScenarioOpsAlerts_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="8,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="6. CI/CD 流水线实时推送" FontWeight="SemiBold" Foreground="#0F172A" />
+                                <TextBlock Text="模拟拉取代码 -> 编译构建 -> 单元测试 -> 生产发布共 4 个阶段逐条推送。" TextWrapping="Wrap" Foreground="#64748B" FontSize="12" Margin="0,4,0,8" />
+                                <Button Content="模拟流水线推送" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Click="ScenarioCiPipeline_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="7. 纯文本多行换行折叠兼容" FontWeight="SemiBold" Foreground="#0F172A" />
+                                <TextBlock Text="使用 text/plain 提交含换行符、Tab 与 Emoji 的文本，验证服务端自动折叠。" TextWrapping="Wrap" Foreground="#64748B" FontSize="12" Margin="0,4,0,8" />
+                                <Button Content="发送纯文本多行通知" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Click="ScenarioPlainMultiLine_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="8,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="8. 延迟 3 秒推送 (测贴边自动滑出)" FontWeight="SemiBold" Foreground="#0F172A" />
+                                <TextBlock Text="先将窗口停靠右侧并收起，3 秒后推送紧急消息，观察气泡自动滑出并在 4 秒后收回。" TextWrapping="Wrap" Foreground="#64748B" FontSize="12" Margin="0,4,0,8" />
+                                <Button Content="执行贴边滑出实测" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" Click="ScenarioDelayedDockPeek_Click" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- Tab 3: Stream & Dock Remote Control -->
+            <TabItem Header=" 流式压测与 Dock 远程控制 ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel>
+                        <!-- Stream Generator -->
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="定时流式消息发生器" FontWeight="SemiBold" FontSize="13.5" Foreground="#0F172A" Margin="0,0,0,10" />
+                                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
+                                    <TextBlock Text="发送间隔：" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,6,0" />
+                                    <ComboBox x:Name="StreamIntervalComboBox" Width="110" SelectedIndex="1" Margin="0,0,16,0">
+                                        <ComboBoxItem Content="300 ms" Tag="300" />
+                                        <ComboBoxItem Content="800 ms" Tag="800" />
+                                        <ComboBoxItem Content="1500 ms" Tag="1500" />
+                                        <ComboBoxItem Content="3000 ms" Tag="3000" />
+                                    </ComboBox>
+
+                                    <TextBlock Text="总条数：" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,6,0" />
+                                    <ComboBox x:Name="StreamCountComboBox" Width="110" SelectedIndex="0" Margin="0,0,16,0">
+                                        <ComboBoxItem Content="10 条" Tag="10" />
+                                        <ComboBoxItem Content="30 条" Tag="30" />
+                                        <ComboBoxItem Content="持续运行" Tag="0" />
+                                    </ComboBox>
+
+                                    <CheckBox x:Name="StreamIncludeLongCheckBox" Content="混入超长跑马灯" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                    <CheckBox x:Name="StreamIncludeTtlCheckBox" Content="部分带 6s TTL" IsChecked="False" VerticalAlignment="Center" />
+                                </WrapPanel>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="StartStreamButton" Content="开始流式发送" Style="{StaticResource PrimaryButtonStyle}" Click="StartStream_Click" Margin="0,0,10,0" />
+                                    <Button x:Name="StopStreamButton" Content="停止发送" Style="{StaticResource SecondaryButtonStyle}" IsEnabled="False" Click="StopStream_Click" Margin="0,0,16,0" />
+                                    <TextBlock x:Name="StreamProgressText" Text="已发送: 0" VerticalAlignment="Center" Foreground="#475569" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Dock Remote Control -->
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <StackPanel>
+                                <TextBlock Text="窗口停靠与查询调试 (Dock API &amp; Query)" FontWeight="SemiBold" FontSize="13.5" Foreground="#0F172A" Margin="0,0,0,10" />
+
+                                <TextBlock Text="切换停靠边缘 (POST /api/window/dock)" Foreground="#475569" FontSize="12" Margin="0,0,0,6" />
+                                <WrapPanel Margin="0,0,0,12">
+                                    <Button Content="自由浮动 (None)" Style="{StaticResource SecondaryButtonStyle}" Click="DockEdgeButton_Click" Tag="none" Margin="0,0,8,6" />
+                                    <Button Content="停靠左侧 (Left)" Style="{StaticResource SecondaryButtonStyle}" Click="DockEdgeButton_Click" Tag="left" Margin="0,0,8,6" />
+                                    <Button Content="停靠右侧 (Right)" Style="{StaticResource SecondaryButtonStyle}" Click="DockEdgeButton_Click" Tag="right" Margin="0,0,8,6" />
+                                    <Button Content="停靠顶部 (Top)" Style="{StaticResource SecondaryButtonStyle}" Click="DockEdgeButton_Click" Tag="top" Margin="0,0,8,6" />
+                                    <Button Content="停靠底部 (Bottom)" Style="{StaticResource SecondaryButtonStyle}" Click="DockEdgeButton_Click" Tag="bottom" Margin="0,0,8,6" />
+                                </WrapPanel>
+
+                                <TextBlock Text="展开 / 收起 / 自动隐藏 / 状态查询" Foreground="#475569" FontSize="12" Margin="0,0,0,6" />
+                                <WrapPanel>
+                                    <Button Content="立即展开" Style="{StaticResource PrimaryButtonStyle}" Click="DockExpand_Click" Margin="0,0,8,6" />
+                                    <Button Content="立即贴边收起" Style="{StaticResource SecondaryButtonStyle}" Click="DockCollapse_Click" Margin="0,0,8,6" />
+                                    <Button Content="开启自动隐藏" Style="{StaticResource SecondaryButtonStyle}" Click="DockAutoHideOn_Click" Margin="0,0,8,6" />
+                                    <Button Content="关闭自动隐藏" Style="{StaticResource SecondaryButtonStyle}" Click="DockAutoHideOff_Click" Margin="0,0,8,6" />
+                                    <Button Content="查询当前 Dock 状态" Style="{StaticResource SecondaryButtonStyle}" Click="GetDockStatus_Click" Margin="0,0,8,6" />
+                                    <Button Content="拉取屏幕消息 (GET /api/messages)" Style="{StaticResource SecondaryButtonStyle}" Click="GetMessages_Click" Margin="0,0,8,6" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- Row 2: Bottom HTTP Inspector -->
+        <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,6">
+                    <TextBlock DockPanel.Dock="Left" Text="HTTP 请求/响应实时日志" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center" />
+                    <Button DockPanel.Dock="Right" Content="清空日志" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" Click="ClearLogs_Click" />
+                    <Button DockPanel.Dock="Right" Content="复制 cURL" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" Margin="0,0,6,0" Click="CopyCurl_Click" />
+                </DockPanel>
+
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="330" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <ListBox x:Name="LogListBox"
+                             Grid.Column="0"
+                             BorderBrush="#CBD5E1"
+                             SelectionChanged="LogListBox_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Summary}"
+                                           Foreground="{Binding StatusBrush}"
+                                           FontFamily="Consolas, Microsoft YaHei UI"
+                                           FontSize="11.5" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBox x:Name="LogDetailTextBox"
+                             Grid.Column="2"
+                             IsReadOnly="True"
+                             FontFamily="Consolas, Microsoft YaHei UI"
+                             FontSize="11.5"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             Background="#F8FAFC"
+                             BorderBrush="#CBD5E1"
+                             Padding="8" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

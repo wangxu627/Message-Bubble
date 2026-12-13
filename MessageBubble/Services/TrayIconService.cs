@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using MessageBubble.Models;
 
 namespace MessageBubble.Services;
 
@@ -11,6 +12,13 @@ public sealed class TrayIconService : IDisposable
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _toggleVisibleItem;
+    private readonly ToolStripMenuItem _dockNoneItem;
+    private readonly ToolStripMenuItem _dockLeftItem;
+    private readonly ToolStripMenuItem _dockRightItem;
+    private readonly ToolStripMenuItem _dockTopItem;
+    private readonly ToolStripMenuItem _dockBottomItem;
+    private readonly ToolStripMenuItem _autoHideItem;
+    private readonly ToolStripMenuItem _toggleCollapseItem;
     private readonly Icon _icon;
     private bool _disposed;
 
@@ -19,8 +27,12 @@ public sealed class TrayIconService : IDisposable
     public event Action? OpenSettingsRequested;
     public event Action? OpenLogsRequested;
     public event Action? ExitRequested;
+    public event Action<DockEdge>? DockEdgeSelected;
+    public event Action<bool>? AutoHideToggled;
+    public event Action? ToggleCollapseRequested;
 
     public Func<bool>? IsWindowVisibleProvider { get; set; }
+    public Func<(DockEdge Edge, bool AutoHide, bool IsCollapsed)>? DockStateProvider { get; set; }
 
     public TrayIconService(string tooltipText)
     {
@@ -29,11 +41,40 @@ public sealed class TrayIconService : IDisposable
 
         _toggleVisibleItem = new ToolStripMenuItem("隐藏窗口", null, (_, _) => ToggleWindowRequested?.Invoke());
         var clearItem = new ToolStripMenuItem("清空屏幕", null, (_, _) => ClearScreenRequested?.Invoke());
+
+        var dockMenu = new ToolStripMenuItem("停靠位置 (Dock)");
+        _dockNoneItem = new ToolStripMenuItem("自由浮动", null, (_, _) => DockEdgeSelected?.Invoke(DockEdge.None));
+        _dockLeftItem = new ToolStripMenuItem("停靠左侧", null, (_, _) => DockEdgeSelected?.Invoke(DockEdge.Left));
+        _dockRightItem = new ToolStripMenuItem("停靠右侧", null, (_, _) => DockEdgeSelected?.Invoke(DockEdge.Right));
+        _dockTopItem = new ToolStripMenuItem("停靠顶部", null, (_, _) => DockEdgeSelected?.Invoke(DockEdge.Top));
+        _dockBottomItem = new ToolStripMenuItem("停靠底部", null, (_, _) => DockEdgeSelected?.Invoke(DockEdge.Bottom));
+        _autoHideItem = new ToolStripMenuItem("贴边自动隐藏", null, (_, _) =>
+        {
+            if (_autoHideItem is not null)
+            {
+                AutoHideToggled?.Invoke(!_autoHideItem.Checked);
+            }
+        });
+        _toggleCollapseItem = new ToolStripMenuItem("收起 / 展开", null, (_, _) => ToggleCollapseRequested?.Invoke());
+
+        dockMenu.DropDownItems.AddRange(
+        [
+            _dockNoneItem,
+            _dockLeftItem,
+            _dockRightItem,
+            _dockTopItem,
+            _dockBottomItem,
+            new ToolStripSeparator(),
+            _autoHideItem,
+            _toggleCollapseItem
+        ]);
+
         var settingsItem = new ToolStripMenuItem("设置", null, (_, _) => OpenSettingsRequested?.Invoke());
         var logsItem = new ToolStripMenuItem("日志", null, (_, _) => OpenLogsRequested?.Invoke());
         var exitItem = new ToolStripMenuItem("退出", null, (_, _) => ExitRequested?.Invoke());
 
         _menu.Items.Add(_toggleVisibleItem);
+        _menu.Items.Add(dockMenu);
         _menu.Items.Add(clearItem);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(settingsItem);
@@ -69,11 +110,20 @@ public sealed class TrayIconService : IDisposable
     {
         var visible = IsWindowVisibleProvider?.Invoke() ?? true;
         _toggleVisibleItem.Text = visible ? "隐藏窗口" : "显示窗口";
+
+        var (edge, autoHide, isCollapsed) = DockStateProvider?.Invoke() ?? (DockEdge.None, true, false);
+        _dockNoneItem.Checked = edge == DockEdge.None;
+        _dockLeftItem.Checked = edge == DockEdge.Left;
+        _dockRightItem.Checked = edge == DockEdge.Right;
+        _dockTopItem.Checked = edge == DockEdge.Top;
+        _dockBottomItem.Checked = edge == DockEdge.Bottom;
+        _autoHideItem.Checked = autoHide;
+        _toggleCollapseItem.Enabled = edge != DockEdge.None;
+        _toggleCollapseItem.Text = isCollapsed ? "立即展开" : "立即收起";
     }
 
     private void NotifyIcon_MouseUp(object? sender, MouseEventArgs e)
     {
-        // Support left-click opening the tray menu directly (as requested: "点击有设置，日志，退出几个菜单")
         if (e.Button == MouseButtons.Left)
         {
             UpdateMenuLabels();
@@ -99,7 +149,6 @@ public sealed class TrayIconService : IDisposable
             using var bubblePath = CreateRoundedRect(new RectangleF(3, 4, 26, 20), 6f);
             g.FillPath(bgBrush, bubblePath);
 
-            // Speech bubble tail
             PointF[] tail =
             [
                 new PointF(9, 23),
@@ -108,7 +157,6 @@ public sealed class TrayIconService : IDisposable
             ];
             g.FillPolygon(bgBrush, tail);
 
-            // Message lines inside the bubble
             using var pen = new Pen(Color.White, 2.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
             g.DrawLine(pen, 9, 11, 23, 11);
             g.DrawLine(pen, 9, 17, 19, 17);

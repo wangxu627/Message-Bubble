@@ -27,7 +27,19 @@ public sealed class LogService
 
     public void WriteMessage(MessageItem item)
     {
-        var line = $"{item.Timestamp:yyyy-MM-dd HH:mm:ss.fff} | [{item.Level.ToUpperInvariant()}] | [{item.SourceIp}] | {item.Message}{Environment.NewLine}";
+        var meta = (item.Source, item.Category) switch
+        {
+            ({ Length: > 0 } s, { Length: > 0 } c) => $"[{s}/{c}] | ",
+            ({ Length: > 0 } s, _) => $"[{s}] | ",
+            (_, { Length: > 0 } c) => $"[{c}] | ",
+            _ => string.Empty
+        };
+
+        var body = string.IsNullOrWhiteSpace(item.Title)
+            ? item.Message
+            : $"{item.Title}: {item.Message}";
+
+        var line = $"{item.Timestamp:yyyy-MM-dd HH:mm:ss.fff} | [{item.Level.ToUpperInvariant()}] | {meta}[{item.SourceIp}] | {body}{Environment.NewLine}";
         lock (_lock)
         {
             Directory.CreateDirectory(_logDir);

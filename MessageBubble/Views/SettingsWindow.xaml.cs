@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using MessageBubble.Models;
 using MessageBubble.Services;
 
 namespace MessageBubble.Views;
@@ -27,6 +29,10 @@ public partial class SettingsWindow : Window
         OpacitySlider.Value = Math.Round(cfg.Opacity * 100);
         OpacityValueText.Text = $"{(int)Math.Round(OpacitySlider.Value)}%";
         PortTextBox.Text = cfg.ApiPort.ToString();
+        ApiKeyTextBox.Text = cfg.ApiKey;
+        SnapToEdgesCheckBox.IsChecked = cfg.SnapToEdges;
+        AutoHideCheckBox.IsChecked = cfg.AutoHideWhenDocked;
+        SelectDockEdge(_mainWindow.CurrentDockEdge);
         ApiEndpointHint.Text = $"POST http://{cfg.BindHost}:{cfg.ApiPort}/api/messages";
 
         PortTextBox.TextChanged += (_, _) =>
@@ -38,6 +44,30 @@ public partial class SettingsWindow : Window
         };
 
         Closed += SettingsWindow_Closed;
+    }
+
+    private void SelectDockEdge(DockEdge edge)
+    {
+        var targetTag = edge.ToString();
+        foreach (ComboBoxItem item in DockEdgeComboBox.Items)
+        {
+            if (string.Equals(item.Tag?.ToString(), targetTag, StringComparison.OrdinalIgnoreCase))
+            {
+                DockEdgeComboBox.SelectedItem = item;
+                return;
+            }
+        }
+        DockEdgeComboBox.SelectedIndex = 0;
+    }
+
+    private DockEdge GetSelectedDockEdge()
+    {
+        if (DockEdgeComboBox.SelectedItem is ComboBoxItem { Tag: string tag }
+            && Enum.TryParse<DockEdge>(tag, out var edge))
+        {
+            return edge;
+        }
+        return DockEdge.None;
     }
 
     private void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -61,11 +91,7 @@ public partial class SettingsWindow : Window
     private void ResetPosition_Click(object sender, RoutedEventArgs e)
     {
         _mainWindow.PositionBottomRight();
-        _configService.Update(cfg =>
-        {
-            cfg.Left = Math.Round(_mainWindow.Left);
-            cfg.Top = Math.Round(_mainWindow.Top);
-        }, raiseEvent: false);
+        SelectDockEdge(DockEdge.None);
     }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -90,23 +116,28 @@ public partial class SettingsWindow : Window
 
         var oldPort = _configService.Current.ApiPort;
         var opacity = Math.Clamp(Math.Round(OpacitySlider.Value) / 100.0, 0.10, 1.0);
+        var selectedEdge = GetSelectedDockEdge();
+        var snapToEdges = SnapToEdgesCheckBox.IsChecked ?? true;
+        var autoHide = AutoHideCheckBox.IsChecked ?? true;
+        var apiKey = ApiKeyTextBox.Text.Trim();
 
         if (port != oldPort)
         {
             try
             {
                 await _apiHostService.StartAsync(_configService.Current.BindHost, port);
+                _mainWindow.SetApiStatus(true);
             }
             catch (Exception ex)
             {
-                // Rollback to old port if new port is occupied
                 try
                 {
                     await _apiHostService.StartAsync(_configService.Current.BindHost, oldPort);
+                    _mainWindow.SetApiStatus(true);
                 }
                 catch
                 {
-                    // Ignore
+                    _mainWindow.SetApiStatus(false);
                 }
 
                 System.Windows.MessageBox.Show(
@@ -125,7 +156,13 @@ public partial class SettingsWindow : Window
             cfg.WindowHeight = Math.Round(height);
             cfg.Opacity = opacity;
             cfg.ApiPort = port;
+            cfg.ApiKey = apiKey;
+            cfg.SnapToEdges = snapToEdges;
+            cfg.AutoHideWhenDocked = autoHide;
+            cfg.DockEdge = selectedEdge;
         });
+
+        _mainWindow.DockToEdge(selectedEdge, animate: true, persist: true);
 
         _saved = true;
         Close();

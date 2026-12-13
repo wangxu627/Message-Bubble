@@ -23,56 +23,236 @@
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
+    <Window.Resources>
+        <Style x:Key="HeaderIconButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#B8E5E7EB" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontFamily" Value="Segoe UI Symbol, Microsoft YaHei UI" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBg"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBg" Property="Background" Value="#2AFFFFFF" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBg" Property="Background" Value="#44FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <Border x:Name="RootBorder"
             CornerRadius="8"
-            Padding="10,8"
-            MouseLeftButtonDown="RootBorder_MouseLeftButtonDown">
+            BorderThickness="1"
+            BorderBrush="#24FFFFFF"
+            MouseEnter="RootBorder_MouseEnter"
+            MouseLeave="RootBorder_MouseLeave"
+            MouseLeftButtonDown="DragArea_MouseLeftButtonDown">
         <Border.Background>
             <SolidColorBrush x:Name="BackgroundBrush" Color="#000000" Opacity="0.75" />
         </Border.Background>
 
-        <Grid>
-            <!-- Empty state hint when no messages -->
-            <TextBlock x:Name="EmptyHintText"
-                       Text="等待推送消息..."
-                       Foreground="#66FFFFFF"
-                       FontFamily="Microsoft YaHei UI, Segoe UI"
-                       FontSize="12"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       IsHitTestVisible="False" />
+        <Border.ContextMenu>
+            <ContextMenu x:Name="WindowContextMenu"
+                         Opened="WindowContextMenu_Opened"
+                         Closed="WindowContextMenu_Closed">
+                <MenuItem x:Name="MenuDockNone" Header="自由浮动" IsCheckable="True" Click="MenuDockEdge_Click" Tag="None" />
+                <MenuItem x:Name="MenuDockLeft" Header="停靠到左侧" IsCheckable="True" Click="MenuDockEdge_Click" Tag="Left" />
+                <MenuItem x:Name="MenuDockRight" Header="停靠到右侧" IsCheckable="True" Click="MenuDockEdge_Click" Tag="Right" />
+                <MenuItem x:Name="MenuDockTop" Header="停靠到顶部" IsCheckable="True" Click="MenuDockEdge_Click" Tag="Top" />
+                <MenuItem x:Name="MenuDockBottom" Header="停靠到底部" IsCheckable="True" Click="MenuDockEdge_Click" Tag="Bottom" />
+                <Separator />
+                <MenuItem x:Name="MenuSnapToEdges" Header="拖动吸附到边缘" IsCheckable="True" Click="MenuSnapToEdges_Click" />
+                <MenuItem x:Name="MenuAutoHide" Header="停靠时自动隐藏" IsCheckable="True" Click="MenuAutoHide_Click" />
+                <MenuItem x:Name="MenuToggleCollapse" Header="收起 / 展开" Click="MenuToggleCollapse_Click" />
+                <Separator />
+                <MenuItem Header="清空屏幕" Click="MenuClearScreen_Click" />
+                <MenuItem Header="隐藏到托盘" Click="MenuHideWindow_Click" />
+            </ContextMenu>
+        </Border.ContextMenu>
 
-            <!-- Message list (newest at bottom, max 10 items) -->
-            <ScrollViewer x:Name="MessageScrollViewer"
-                          VerticalScrollBarVisibility="Hidden"
-                          HorizontalScrollBarVisibility="Disabled"
-                          CanContentScroll="False">
-                <ItemsControl x:Name="MessagesItemsControl"
-                              VerticalAlignment="Bottom">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Grid Height="22" Margin="0,1" ToolTip="{Binding Message}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+        <Grid ClipToBounds="True">
+            <!-- Visual edge snap highlight while dragging -->
+            <Border x:Name="SnapPreviewBorder"
+                    BorderBrush="#60A5FA"
+                    BorderThickness="0"
+                    CornerRadius="8"
+                    IsHitTestVisible="False"
+                    Panel.ZIndex="10" />
 
-                                <TextBlock Grid.Column="0"
-                                           Text="{Binding TimeText}"
-                                           Foreground="#99E5E7EB"
-                                           FontFamily="Consolas, Microsoft YaHei UI"
-                                           FontSize="11.5"
-                                           VerticalAlignment="Center"
-                                           Margin="0,0,6,0" />
+            <!-- Exposed accent handle visible when docked & collapsed -->
+            <Border x:Name="PeekStrip"
+                    Visibility="Collapsed"
+                    Width="4"
+                    Height="48"
+                    CornerRadius="2"
+                    Background="#60A5FA"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Margin="2"
+                    IsHitTestVisible="False"
+                    Panel.ZIndex="5">
+                <Border.Effect>
+                    <DropShadowEffect Color="#3B82F6" BlurRadius="8" ShadowDepth="0" Opacity="0.85" />
+                </Border.Effect>
+            </Border>
 
-                                <controls:MarqueeTextBlock Grid.Column="1"
-                                                           Text="{Binding Message}"
-                                                           TextBrush="{Binding LevelBrush}" />
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+            <Grid x:Name="ContentGrid" Margin="10,5,10,8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="24" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Row 0: Compact Drag & Dock Header Bar -->
+                <Grid x:Name="HeaderBar"
+                      Grid.Row="0"
+                      Background="Transparent"
+                      Cursor="SizeAll"
+                      MouseLeftButtonDown="DragArea_MouseLeftButtonDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="⋮⋮"
+                                   Foreground="#66FFFFFF"
+                                   FontSize="11"
+                                   FontWeight="Bold"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,5,0" />
+                        <Ellipse x:Name="StatusDot"
+                                 Width="6"
+                                 Height="6"
+                                 Fill="#22C55E"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,6,0" />
+                        <TextBlock x:Name="DockStatusText"
+                                   Text="MessageBubble"
+                                   Foreground="#B0E5E7EB"
+                                   FontFamily="Microsoft YaHei UI, Segoe UI"
+                                   FontSize="11"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="HeaderButtonsPanel"
+                                Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Opacity="0.65">
+                        <Button x:Name="DockMenuButton"
+                                Style="{StaticResource HeaderIconButtonStyle}"
+                                Content="◫"
+                                ToolTip="停靠位置与选项"
+                                Click="DockMenuButton_Click" />
+                        <Button x:Name="AutoHideToggleButton"
+                                Style="{StaticResource HeaderIconButtonStyle}"
+                                Content="📌"
+                                FontSize="10"
+                                ToolTip="停靠自动隐藏开关"
+                                Click="AutoHideToggleButton_Click" />
+                        <Button x:Name="HideWindowButton"
+                                Style="{StaticResource HeaderIconButtonStyle}"
+                                Content="✕"
+                                FontSize="10"
+                                ToolTip="隐藏到系统托盘"
+                                Click="HideWindowButton_Click" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Thin divider -->
+                <Border Grid.Row="1"
+                        Height="1"
+                        Background="#1AFFFFFF"
+                        Margin="0,2,0,4" />
+
+                <!-- Row 2: Message List Area -->
+                <Grid Grid.Row="2"
+                      Background="Transparent"
+                      MouseLeftButtonDown="DragArea_MouseLeftButtonDown">
+                    <TextBlock x:Name="EmptyHintText"
+                               Text="等待推送消息..."
+                               Foreground="#66FFFFFF"
+                               FontFamily="Microsoft YaHei UI, Segoe UI"
+                               FontSize="12"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsHitTestVisible="False" />
+
+                    <ScrollViewer x:Name="MessageScrollViewer"
+                                  VerticalScrollBarVisibility="Hidden"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  CanContentScroll="False">
+                        <ItemsControl x:Name="MessagesItemsControl"
+                                      VerticalAlignment="Bottom">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{Binding RowBackground}"
+                                            CornerRadius="4"
+                                            Padding="3,1"
+                                            Margin="0,1"
+                                            ToolTip="{Binding ToolTipText}">
+                                        <Grid Height="22">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding TimeText}"
+                                                       Foreground="#88E5E7EB"
+                                                       FontFamily="Consolas, Microsoft YaHei UI"
+                                                       FontSize="11"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,5,0" />
+
+                                            <Border Grid.Column="1"
+                                                    Background="{Binding LevelBadgeBackground}"
+                                                    CornerRadius="3"
+                                                    Padding="4,0"
+                                                    Margin="0,2,6,2"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding LevelTag}"
+                                                           Foreground="{Binding LevelBrush}"
+                                                           FontFamily="Consolas, Microsoft YaHei UI"
+                                                           FontSize="9.5"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+
+                                            <controls:MarqueeTextBlock Grid.Column="2"
+                                                                       Text="{Binding DisplayText}"
+                                                                       TextBrush="{Binding LevelBrush}"
+                                                                       TextFontWeight="{Binding MessageFontWeight}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
         </Grid>
     </Border>
 </Window>

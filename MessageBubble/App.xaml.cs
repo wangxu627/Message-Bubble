@@ -35,22 +35,34 @@ public partial class App : System.Windows.Application
         _configService = new ConfigService();
         _logService = new LogService();
         _messageStore = new MessageStore(Dispatcher, _logService, _configService);
-        _apiHostService = new ApiHostService(_messageStore, _logService);
+        _apiHostService = new ApiHostService(_messageStore, _logService, _configService);
 
         _mainWindow = new MainWindow(_configService, _messageStore);
         MainWindow = _mainWindow;
+        _apiHostService.DockControlHandler = _mainWindow.ApplyDockApiRequest;
         _mainWindow.Show();
 
         var cfg = _configService.Current;
         _trayIconService = new TrayIconService($"MessageBubble ({cfg.BindHost}:{cfg.ApiPort})")
         {
-            IsWindowVisibleProvider = () => _mainWindow.IsVisible
+            IsWindowVisibleProvider = () => _mainWindow.IsVisible,
+            DockStateProvider = () => (_mainWindow.CurrentDockEdge, _configService.Current.AutoHideWhenDocked, _mainWindow.IsCollapsed)
         };
 
         _trayIconService.ToggleWindowRequested += ToggleMainWindow;
         _trayIconService.ClearScreenRequested += () => _messageStore.ClearDisplay();
         _trayIconService.OpenSettingsRequested += OpenSettingsWindow;
         _trayIconService.OpenLogsRequested += () => _logService.OpenCurrentLog();
+        _trayIconService.DockEdgeSelected += edge =>
+        {
+            if (!_mainWindow.IsVisible)
+            {
+                _mainWindow.Show();
+            }
+            _mainWindow.DockToEdge(edge, animate: true, persist: true);
+        };
+        _trayIconService.AutoHideToggled += enabled => _mainWindow.SetAutoHide(enabled);
+        _trayIconService.ToggleCollapseRequested += () => _mainWindow.ToggleCollapse();
         _trayIconService.ExitRequested += async () => await ExitApplicationAsync();
 
         _configService.ConfigChanged += updated =>
@@ -61,9 +73,11 @@ public partial class App : System.Windows.Application
         try
         {
             await _apiHostService.StartAsync(cfg.BindHost, cfg.ApiPort);
+            _mainWindow.SetApiStatus(true);
         }
         catch (Exception ex)
         {
+            _mainWindow.SetApiStatus(false);
             _logService.WriteSystem($"Failed to start API server on {cfg.BindHost}:{cfg.ApiPort} - {ex.Message}");
             _trayIconService.ShowNotification(
                 "MessageBubble 端口冲突",
@@ -121,6 +135,8 @@ public partial class App : System.Windows.Application
 
         _trayIconService?.Dispose();
         _trayIconService = null;
+
+        _messageStore?.CancelAllTtlTimers();
 
         if (_apiHostService is not null)
         {
